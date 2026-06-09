@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analog Communication Lab — Modulation Visualizer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --panel: #0f1525;
+    --border: #1e2d50;
+    --accent1: #00e5ff;
+    --accent2: #ff4081;
+    --accent3: #69ff47;
+    --text: #c8d8f0;
+    --dim: #4a6080;
+    --glow1: 0 0 18px #00e5ff55;
+    --glow2: 0 0 18px #ff408155;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    padding: 24px 16px;
+    background-image:
+      radial-gradient(ellipse at 20% 10%, #00e5ff0a 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 90%, #ff40810a 0%, transparent 50%);
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent1);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    opacity: 0.7;
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-size: clamp(22px, 5vw, 38px);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(120deg, var(--accent1), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--dim);
+    margin-top: 6px;
+  }
+
+  /* Mode Tabs */
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  .tab {
+    padding: 8px 28px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+
+  .tab.active {
+    border-color: var(--accent1);
+    color: var(--accent1);
+    box-shadow: var(--glow1);
+    background: #00e5ff08;
+  }
+
+  .tab:hover:not(.active) { color: var(--text); border-color: var(--dim); }
+
+  /* Layout */
+  .grid {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 16px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  @media(max-width: 700px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+  }
+
+  .panel-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+
+  /* Sliders */
+  .param { margin-bottom: 18px; }
+
+  .param-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+
+  .param-name {
+    font-size: 12px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .param-value {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent1);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent1);
+    box-shadow: 0 0 8px var(--accent1);
+    cursor: pointer;
+  }
+
+  input[type=range].red::-webkit-slider-thumb {
+    background: var(--accent2);
+    box-shadow: 0 0 8px var(--accent2);
+  }
+
+  input[type=range].green::-webkit-slider-thumb {
+    background: var(--accent3);
+    box-shadow: 0 0 8px var(--accent3);
+  }
+
+  /* Canvases */
+  .charts { display: flex; flex-direction: column; gap: 12px; }
+
+  .chart-wrap {
+    position: relative;
+  }
+
+  .chart-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--dim);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+
+  canvas {
+    width: 100%;
+    height: 130px;
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: #060a14;
+  }
+
+  /* Formula Box */
+  .formula-box {
+    margin-top: 20px;
+    padding: 14px;
+    background: #060a14;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    border-left: 3px solid var(--accent1);
+  }
+
+  .formula-box.red { border-left-color: var(--accent2); }
+
+  .formula-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    margin-bottom: 8px;
+  }
+
+  .formula {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--accent1);
+    line-height: 1.7;
+  }
+
+  .formula.red { color: var(--accent2); }
+
+  /* Stats */
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .stat {
+    background: #060a14;
+    border: 1px solid var(--border);
+    padding: 10px;
+    border-radius: 2px;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent3);
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--dim);
+    margin-top: 2px;
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 1px;
+  }
+
+  /* BW display */
+  .bw-bar-wrap {
+    margin-top: 16px;
+    background: #060a14;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 12px;
+  }
+
+  .bw-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+
+  .bw-bar {
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .bw-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s ease;
+    background: linear-gradient(90deg, var(--accent1), var(--accent2));
+  }
+
+  .bw-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--accent1);
+    margin-top: 6px;
+  }
+
+  /* Noise toggle */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 10px;
+    background: #060a14;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+  }
+
+  .toggle {
+    width: 36px;
+    height: 18px;
+    background: var(--border);
+    border-radius: 9px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .toggle.on { background: var(--accent1); }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: white;
+    border-radius: 50%;
+    top: 2px;
+    left: 2px;
+    transition: left 0.2s;
+  }
+
+  .toggle.on::after { left: 20px; }
+
+  .toggle-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 1px;
+  }
+
+  footer {
+    text-align: center;
+    margin-top: 24px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 2px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="tag">ECE — Analog Communication PCA2</div>
+  <h1>Modulation Visualizer</h1>
+  <div class="subtitle">// Interactive AM & FM Signal Simulator //</div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="setMode('AM')">AM</button>
+  <button class="tab" onclick="setMode('FM')">FM</button>
+</div>
+
+<div class="grid">
+  <!-- Controls Panel -->
+  <div class="panel" id="controls">
+    <div class="panel-title">// Signal Parameters</div>
+
+    <div class="param">
+      <div class="param-label">
+        <span class="param-name">Carrier Freq (fc)</span>
+        <span class="param-value" id="fc-val">100 Hz</span>
+      </div>
+      <input type="range" id="fc" min="50" max="300" value="100" oninput="update()">
+    </div>
+
+    <div class="param">
+      <div class="param-label">
+        <span class="param-name">Message Freq (fm)</span>
+        <span class="param-value" id="fm-val">10 Hz</span>
+      </div>
+      <input type="range" class="red" id="fm" min="1" max="50" value="10" oninput="update()">
+    </div>
+
+    <div class="param" id="am-param">
+      <div class="param-label">
+        <span class="param-name">Modulation Index (μ)</span>
+        <span class="param-value" id="mu-val">0.5</span>
+      </div>
+      <input type="range" class="green" id="mu" min="0.1" max="2.0" step="0.05" value="0.5" oninput="update()">
+    </div>
+
+    <div class="param" id="fm-param" style="display:none">
+      <div class="param-label">
+        <span class="param-name">Freq Deviation (Δf)</span>
+        <span class="param-value" id="dev-val">25 Hz</span>
+      </div>
+      <input type="range" class="green" id="dev" min="5" max="100" value="25" oninput="update()">
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle" id="noise-toggle" onclick="toggleNoise()"></div>
+      <span class="toggle-label">ADD CHANNEL NOISE</span>
+    </div>
+
+    <!-- Formula -->
+    <div class="formula-box" id="formula-box">
+      <div class="formula-title">// EQUATION</div>
+      <div class="formula" id="formula-text"></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-val" id="stat-bw">—</div>
+        <div class="stat-label">BANDWIDTH</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="stat-mi">—</div>
+        <div class="stat-label">MOD INDEX</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="stat-type">—</div>
+        <div class="stat-label">MOD TYPE</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="stat-eff">—</div>
+        <div class="stat-label">EFFICIENCY</div>
+      </div>
+    </div>
+
+    <!-- BW bar -->
+    <div class="bw-bar-wrap">
+      <div class="bw-label">BANDWIDTH USAGE</div>
+      <div class="bw-bar"><div class="bw-fill" id="bw-fill" style="width:10%"></div></div>
+      <div class="bw-value" id="bw-text">—</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="panel">
+    <div class="panel-title">// Waveform Display</div>
+    <div class="charts">
+      <div class="chart-wrap">
+        <div class="chart-label">Message Signal — m(t)</div>
+        <canvas id="c-message"></canvas>
+      </div>
+      <div class="chart-wrap">
+        <div class="chart-label">Carrier Signal — c(t)</div>
+        <canvas id="c-carrier"></canvas>
+      </div>
+      <div class="chart-wrap">
+        <div class="chart-label" id="mod-label">Modulated Signal — s(t)</div>
+        <canvas id="c-modulated"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>Built for Analog Communication PCA2 — ECE Dept</footer>
+
+<script>
+let mode = 'AM';
+let noiseOn = false;
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', (i === 0 && m === 'AM') || (i === 1 && m === 'FM'));
+  });
+  document.getElementById('am-param').style.display = m === 'AM' ? '' : 'none';
+  document.getElementById('fm-param').style.display = m === 'FM' ? '' : 'none';
+  document.getElementById('formula-box').classList.toggle('red', m === 'FM');
+  update();
+}
+
+function toggleNoise() {
+  noiseOn = !noiseOn;
+  document.getElementById('noise-toggle').classList.toggle('on', noiseOn);
+  update();
+}
+
+function noise() { return noiseOn ? (Math.random() - 0.5) * 0.35 : 0; }
+
+function drawWave(canvasId, color, fn, N = 600) {
+  const canvas = document.getElementById(canvasId);
+  const W = canvas.offsetWidth * window.devicePixelRatio || 600;
+  const H = canvas.offsetHeight * window.devicePixelRatio || 130;
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  // Grid lines
+  ctx.strokeStyle = '#1a2440';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, (H/4)*i);
+    ctx.lineTo(W, (H/4)*i);
+    ctx.stroke();
+  }
+
+  // Zero line
+  ctx.strokeStyle = '#2a3d60';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, H/2);
+  ctx.lineTo(W, H/2);
+  ctx.stroke();
+
+  // Wave
+  const gradient = ctx.createLinearGradient(0, 0, W, 0);
+  gradient.addColorStop(0, color + 'cc');
+  gradient.addColorStop(0.5, color);
+  gradient.addColorStop(1, color + 'cc');
+
+  ctx.strokeStyle = gradient;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const y = fn(t) + noise();
+    const px = t * W;
+    const py = H/2 - y * (H * 0.38);
+    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+function update() {
+  const fc = +document.getElementById('fc').value;
+  const fm = +document.getElementById('fm').value;
+  const mu = +document.getElementById('mu').value;
+  const dev = +document.getElementById('dev').value;
+
+  document.getElementById('fc-val').textContent = fc + ' Hz';
+  document.getElementById('fm-val').textContent = fm + ' Hz';
+  document.getElementById('mu-val').textContent = mu.toFixed(2);
+  document.getElementById('dev-val').textContent = dev + ' Hz';
+
+  const T = 3 / fm; // show 3 cycles of message
+
+  const msgFn  = t => Math.sin(2 * Math.PI * fm * t * T);
+  const carFn  = t => Math.sin(2 * Math.PI * fc * t * T);
+
+  let modFn, bw, mi, eff, modType, formula;
+
+  if (mode === 'AM') {
+    modFn = t => (1 + mu * Math.sin(2 * Math.PI * fm * t * T))
+                 * Math.sin(2 * Math.PI * fc * t * T);
+    bw = 2 * fm;
+    mi = mu.toFixed(2);
+    modType = mu <= 1 ? 'NORMAL' : 'OVER';
+    eff = ((mu * mu) / (2 + mu * mu) * 100).toFixed(1) + '%';
+    formula = `s(t) = Ac[1 + μ·cos(2πfm·t)]\n        × cos(2πfc·t)\n\nμ = Am/Ac = ${mi}`;
+    document.getElementById('mod-label').textContent = 'AM Modulated Signal — s(t)';
+  } else {
+    const mf = dev / fm;
+    modFn = t => Math.sin(2 * Math.PI * fc * t * T
+                + mf * Math.sin(2 * Math.PI * fm * t * T));
+    bw = 2 * (dev + fm); // Carson's rule
+    mi = (dev / fm).toFixed(2);
+    modType = mf < 1 ? 'NBFM' : 'WBFM';
+    eff = '~100%';
+    formula = `s(t) = Ac·cos(2πfc·t\n       + mf·sin(2πfm·t))\n\nmf = Δf/fm = ${mi}`;
+    document.getElementById('mod-label').textContent = 'FM Modulated Signal — s(t)';
+  }
+
+  // Draw
+  drawWave('c-message',   '#ff4081', msgFn);
+  drawWave('c-carrier',   '#00e5ff', carFn);
+  drawWave('c-modulated', '#69ff47', modFn);
+
+  // Stats
+  document.getElementById('stat-bw').textContent = bw + ' Hz';
+  document.getElementById('stat-mi').textContent = mi;
+  document.getElementById('stat-type').textContent = modType;
+  document.getElementById('stat-eff').textContent = eff;
+  document.getElementById('formula-text').textContent = formula;
+
+  // BW bar (max reference 400 Hz)
+  const pct = Math.min((bw / 400) * 100, 100);
+  document.getElementById('bw-fill').style.width = pct + '%';
+  document.getElementById('bw-text').textContent = `BW = ${bw} Hz   (Carson's Rule)`;
+  document.getElementById('stat-bw').textContent = bw + ' Hz';
+}
+
+window.addEventListener('resize', update);
+update();
+</script>
+</body>
+</html>
